@@ -18,8 +18,12 @@ let clienteVisible = false;
 let clienteAnimando = false;
 let clienteActual = 0;
 
+// Vidas iniciales: el Cocinero tiene exactamente 3 más que el Cajero
+const VIDAS_CAJERO = 3;
+const VIDAS_COCINERO = VIDAS_CAJERO + 3;
+
 let puntos = 0;
-let vidas = 3;
+let vidas = VIDAS_CAJERO;
 let clientesAtendidos = 0;
 let clientesMaximos = 5;
 let caja = 500;
@@ -63,7 +67,7 @@ let decoracionesRequeridas = [];
 let decoracionesElegidas = [];
 let desplazamientoDecoraciones = 0;
 let arrastrandoDeslizador = false;
-let vidasCocinero = 3; // ✅ Esto va UNA SOLA VEZ acá.
+let vidasCocinero = VIDAS_COCINERO; // ✅ Esto va UNA SOLA VEZ acá.
 
 // Estado de la cocción
 let coccionFallida = false;
@@ -934,7 +938,7 @@ function reiniciarJuego() {
     ingredientesEnBowl = [];
     clienteActual = 0;
     puntos = 0;
-    vidas = 3;
+    vidas = VIDAS_CAJERO;
     clientesAtendidos = 0;
     caja = 500;
     inputVuelto = "";

@@ -42,22 +42,42 @@ function mostrarInterfazCocinero1() {
     textAlign(CENTER, CENTER);
     text("Receta: " + recetaActual.nombre, 145, 85);
     
+    // Orden obligatorio: se muestra numerado y se resalta el que toca ahora
+    textAlign(CENTER, CENTER);
+    textSize(13);
+    fill(120, 70, 30);
+    text("Agregalos en este orden:", 145, 108);
+
     textAlign(LEFT, CENTER);
     textSize(14);
-    let yIng = 120;
+    let yIng = 140;
     for (let i = 0; i < recetaActual.ingredientes.length; i++) {
         let ing = recetaActual.ingredientes[i];
-        
-        let agregado = ingredientesEnBowl.includes(ing);
+        let etiqueta = (i + 1) + ". " + ing;
 
-        if (agregado) {
+        if (i < ingredientesEnBowl.length) {
+            // ya agregado en su turno
             fill(0, 150, 0);
-            text("✅ " + ing, 40, yIng);
+            text("✅ " + etiqueta, 40, yIng);
+        } else if (i === ingredientesEnBowl.length) {
+            // el que corresponde ahora
+            push();
+            fill(255, 235, 170);
+            stroke(217, 164, 65);
+            strokeWeight(2);
+            rect(30, yIng - 14, 230, 28, 8);
+            noStroke();
+            fill(139, 69, 19);
+            textStyle(BOLD);
+            textSize(15);
+            textAlign(LEFT, CENTER);
+            text("👉 " + etiqueta, 40, yIng);
+            pop();
         } else {
             fill(100);
-            text("⬜ " + ing, 40, yIng);
+            text("⬜ " + etiqueta, 40, yIng);
         }
-        yIng += 30;
+        yIng += 34;
     }
     textAlign(CENTER, CENTER);   // de acá en adelante todo va centrado
 
@@ -741,7 +761,7 @@ function iniciarReceta(i) {
     etapasRecetaPuntos = 0;
     mensaje = "";
     mensajeTemp = null;
-    vidasCocinero = 3; 
+    vidasCocinero = VIDAS_COCINERO;   // 3 vidas más que el Cajero
     indiceRecetaSeleccionada = i;
     recetaActual = recetas[i];
 
@@ -787,25 +807,39 @@ function ingredienteBajoMouse() {
     return -1;
 }
 
-// Agrega el ingrediente (lo usan ENTER, el clic y el arrastre al bowl): misma regla para todos
+// Agrega el ingrediente (lo usan ENTER, el clic y el arrastre al bowl): misma regla para todos.
+// Los ingredientes se deben agregar en el orden de recetaActual.ingredientes: cualquier otro
+// (que no sea de la receta, que ya esté en el bowl o que se adelante en el orden) resta 1 vida.
 function agregarIngrediente(indice) {
     let ingSeleccionado = ingredientesDisponibles[indice];
-    let estaEnReceta = recetaActual.ingredientes.includes(ingSeleccionado);
 
-    if (!estaEnReceta) {
-        if (vidasCocinero === undefined) vidasCocinero = 3;
+    // Masa ya completa: no queda ningún ingrediente por agregar (sin penalización)
+    if (ingredientesEnBowl.length >= recetaActual.ingredientes.length) {
+        mostrarAvisoError("Ya está lista la masa. Presiona ESPACIO para ir al horno.", color(200, 100, 0));
+        return;
+    }
+
+    let esperado = recetaActual.ingredientes[ingredientesEnBowl.length];
+
+    if (ingSeleccionado !== esperado) {
+        let motivo;
+        if (!recetaActual.ingredientes.includes(ingSeleccionado)) {
+            motivo = "❌ ¡Ese ingrediente no va!";
+        } else if (ingredientesEnBowl.includes(ingSeleccionado)) {
+            motivo = "❌ Ya agregaste " + ingSeleccionado + ".";
+        } else {
+            motivo = "❌ ¡Fuera de orden! Toca: " + esperado + ".";
+        }
+        if (vidasCocinero === undefined) vidasCocinero = VIDAS_COCINERO;
         vidasCocinero--;
-        mostrarAvisoError("❌ ¡Ese ingrediente no va! Vidas: " + vidasCocinero);
+        mostrarAvisoError(motivo + " Vidas: " + vidasCocinero);
         if (vidasCocinero <= 0) {
             estado = "fin";
             mensaje = "";
         }
         return;
     }
-    if (ingredientesEnBowl.includes(ingSeleccionado)) {
-        mostrarAvisoError("❌ Ya agregaste " + ingSeleccionado);
-        return;
-    }
+
     ingredientesEnBowl.push(ingSeleccionado);
     mensaje = "✅ ¡Bien! Agregaste " + ingSeleccionado;
     mensajeColor = color(0, 150, 0);
@@ -974,7 +1008,13 @@ function agregarDecoracion(indice) {
     if (decoracionesElegidas.includes(d)) {
         mostrarAvisoError("❌ Ya elegiste esa decoración");
     } else if (!decoracionesRequeridas.includes(d)) {
-        mostrarAvisoError("❌ Eso no está en la receta");
+        // Decoración equivocada: resta 2 vidas por cada equivocación
+        vidasCocinero = Math.max(0, vidasCocinero - 2);
+        mostrarAvisoError("❌ Eso no está en la receta. -2 vidas. Vidas: " + vidasCocinero);
+        if (vidasCocinero <= 0) {
+            estado = "fin";
+            mensaje = "";
+        }
     } else {
         decoracionesElegidas.push(d);
         mostrarMensajeTemporal("✅ ¡Elegiste " + d + "!", color(0, 150, 0));

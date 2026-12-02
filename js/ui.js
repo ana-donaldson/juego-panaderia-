@@ -5,8 +5,10 @@ sonidoLlegada.volume = 1;
 sonidoLlegada.preload = "auto";
 
 let clienteAnterior=-1;
-let recordatorioPedidoDesde = 0;   // millis() del último intento de cobrar con la bolsa incorrecta (0 = no mostrar)
-const RECORDATORIO_FADE_MS = 3000; // el recordatorio pasa de invisible a visible en 3 s
+// El cartel con el pedido en "Arma tu pedido" ahora se muestra siempre. Estas dos variables ya no
+// controlan el dibujo; se conservan porque cajero.js todavía asigna recordatorioPedidoDesde.
+let recordatorioPedidoDesde = 0;
+const RECORDATORIO_FADE_MS = 3000;
 
 
 function dibujarFondo() {
@@ -322,21 +324,44 @@ function mostrarInterfazEscena1() {
     if (clienteVisible && !clienteAnimando) {
         // --- DIÁLOGO DEL CLIENTE ---
         fill(255, 255, 255, 230);
-        rect(width / 2 - 250, 60, 500, 140, 10);
+        rect(width / 2 - 270, 56, 540, 150, 10);
 
         fill(0);
         textSize(20);
-        text( clientes[clienteActual].nombre, width / 2, 90);
+        text( clientes[clienteActual].nombre, width / 2, 80);
 
-        textSize(15);
         let pedidoTexto = "";
         for (let i = 0; i < pedidoActual.length; i++) {
             let item = pedidoActual[i];
             pedidoTexto += item.cantidad + " x " + item.producto;
             if (i < pedidoActual.length - 1) pedidoTexto += ", ";
         }
-        text("Quiero: " + pedidoTexto, width / 2, 130);
-        text("💵 Paga con: $" + pagoCliente, width / 2, 160);
+
+        // Pedido destacado: etiqueta + franja crema con borde dorado y texto grande en negrita
+        fill(120, 70, 30);
+        textSize(15);
+        text("Quiero:", width / 2, 104);
+
+        push();
+        fill(255, 248, 232);
+        stroke(217, 164, 65);
+        strokeWeight(2);
+        rect(width / 2 - 250, 118, 500, 46, 8);
+        noStroke();
+        fill(139, 69, 19);
+        textStyle(BOLD);
+        let tamPedido = 28;                         // se achica solo si el pedido no entra
+        textSize(tamPedido);
+        while (textWidth(pedidoTexto) > 470 && tamPedido > 16) {
+            tamPedido--;
+            textSize(tamPedido);
+        }
+        text(pedidoTexto, width / 2, 142);
+        pop();
+
+        fill(0);
+        textSize(16);
+        text("💵 Paga con: $" + pagoCliente, width / 2, 186);
 
         // Instrucción (destacada)
         dibujarCartelInteractivo();
@@ -371,18 +396,15 @@ function mostrarInterfazEscena3() {
     // Título
     fill(139, 69, 19);
     textSize(28);
-    text("🥖 ARMÁ EL PEDIDO", width / 2, 120);
+    text("🥖 ARMÁ EL PEDIDO", width / 2, 108);
 
-    // Recordatorio del pedido (solo tras intentar cobrar con la bolsa incorrecta):
-    // una línea, justo debajo del título y encima de los productos, con fade-in de 3 s
-    if (recordatorioPedidoDesde > 0) {
-        let partes = [];
-        for (let i = 0; i < pedidoActual.length; i++) {
-            partes.push(pedidoActual[i].cantidad + " x " + pedidoActual[i].producto);
-        }
-        let alfaRecordatorio = constrain(map(millis() - recordatorioPedidoDesde, 0, RECORDATORIO_FADE_MS, 0, 255), 0, 255);
-        dibujarAviso("Pedido: " + partes.join(", "), width / 2, 158, "suave", undefined, alfaRecordatorio);
+    // Cartel con el pedido del cliente: siempre visible en esta etapa (mismo estilo que el botón
+    // "Regresar al menú", pero más grande), entre el título y la fila de productos
+    let partesPedido = [];
+    for (let i = 0; i < pedidoActual.length; i++) {
+        partesPedido.push(pedidoActual[i].cantidad + " x " + pedidoActual[i].producto);
     }
+    dibujarAviso("Pedido: " + partesPedido.join(", "), width / 2, 154, "suave", undefined, 255, true, 22);
 
     // Productos en una sola fila
     let productosMostrar = productos;
@@ -741,14 +763,15 @@ function dibujarAnimaciones() {
 // col:    color opcional del borde y del texto (nivel "suave")
 // alfa:   opcional, 0-255 (255 = totalmente visible). Sirve para el difuminado.
 // estatico: opcional, true = cartel quieto (sin agrandarse al pasar el mouse ni latido del borde)
-function dibujarAviso(lineas, cx, cy, nivel, col, alfa, estatico) {
+// tamano: opcional, tamaño de letra (por defecto 20 en "fuerte" y 14 en "suave")
+function dibujarAviso(lineas, cx, cy, nivel, col, alfa, estatico, tamano) {
     if (alfa === undefined) alfa = 255;
     if (alfa <= 0) return;
     if (!Array.isArray(lineas)) lineas = String(lineas).split("\n");
     let fuerte = (nivel === "fuerte");
-    let tam = fuerte ? 20 : 14;
+    let tam = tamano !== undefined ? tamano : (fuerte ? 20 : 14);
     let altoLinea = tam + 6;
-    let medidas = medirAviso(lineas, nivel);
+    let medidas = medirAviso(lineas, nivel, tamano);
     let ancho = medidas.ancho;
     let alto = medidas.alto;
 
@@ -871,17 +894,18 @@ function mouseSobreBotonCobrar() {
 // CARTELES INTERACTIVOS (equivalen a una tecla)
 // ============================================
 // Tamaño de un cartel (las mismas medidas que usa dibujarAviso)
-function medirAviso(lineas, nivel) {
+function medirAviso(lineas, nivel, tamano) {
     if (!Array.isArray(lineas)) lineas = String(lineas).split("\n");
     let fuerte = (nivel === "fuerte");
+    let tam = tamano !== undefined ? tamano : (fuerte ? 20 : 14);
     push();
     textStyle(BOLD);
-    textSize(fuerte ? 20 : 14);
+    textSize(tam);
     let ancho = 0;
     for (let i = 0; i < lineas.length; i++) ancho = Math.max(ancho, textWidth(lineas[i]));
     pop();
     ancho += fuerte ? 60 : 36;
-    let alto = lineas.length * ((fuerte ? 20 : 14) + 6) + 12 + (fuerte ? 10 : 0);
+    let alto = lineas.length * (tam + 6) + 12 + (fuerte ? 10 : 0);
     return { ancho: ancho, alto: alto };
 }
 
